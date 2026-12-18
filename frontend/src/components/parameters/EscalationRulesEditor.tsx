@@ -110,12 +110,12 @@ export function EscalationRulesEditor({ canEdit }: { canEdit: boolean }) {
             <div className="space-y-2">
               {ladders[priority].map((actionId, idx) => (
                 <div key={idx} className="flex items-center gap-2">
-                  <span className="w-20 shrink-0 text-[11px] font-bold text-gray-500">{ordinalLabel(idx + 1)}</span>
+                  <span className="w-16 sm:w-20 shrink-0 text-[11px] font-bold text-gray-500">{ordinalLabel(idx + 1)}</span>
                   <select
                     disabled={!canEdit}
                     value={actionId}
                     onChange={(e) => updateRung(priority, idx, e.target.value)}
-                    className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-dark disabled:bg-gray-50"
+                    className="flex-1 min-w-0 w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-dark disabled:bg-gray-50"
                   >
                     <option value="">Selecione a medida...</option>
                     {actions.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

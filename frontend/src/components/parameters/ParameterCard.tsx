@@ -84,7 +84,7 @@ export function ParameterCard({ category, title, icon }: { category: ParameterCa
           </div>
           {items.map((item) => (
             <div key={item.id} className="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm">
-              <span className="font-medium text-gray-700 truncate">{item.name}</span>
+              <span className="font-medium text-gray-700 min-w-0 break-words" title={item.name}>{item.name}</span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <select
                   disabled={!canRemove}

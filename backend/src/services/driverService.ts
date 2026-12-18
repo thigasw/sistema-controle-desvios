@@ -3,6 +3,7 @@ import { prisma, withTransaction } from "../lib/prisma";
 import { AppError } from "../utils/AppError";
 import { logAudit } from "./auditService";
 import { getSettings } from "./settingsService";
+import { deviationCode } from "./deviationService";
 
 type Farol = "Crítico" | "Atenção" | "Normal";
 type FarolSettings = Awaited<ReturnType<typeof getSettings>>;
@@ -126,11 +127,13 @@ export async function getDriverById(id: string) {
 }
 
 export async function getDriverDeviations(driverId: string) {
-  return prisma.deviation.findMany({
+  const deviations = await prisma.deviation.findMany({
     where: { driverId, deletedAt: null },
     include: { type: true, action: true, department: true, files: true },
     orderBy: { occurredAt: "desc" },
   });
+  // Mesmo código exibido na lista de desvios (DEV-AAAA-NNN), para o histórico do condutor bater com ela.
+  return deviations.map((d) => ({ ...d, code: deviationCode(d.id, d.createdAt) }));
 }
 
 export interface DriverInput {

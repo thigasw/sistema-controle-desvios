@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, FileSpreadsheet, Plus, Eye, Edit3, Trash2, FolderOpen } from "lucide-react";
+import { Search, FileSpreadsheet, Plus, Eye, Edit3, Trash2, FolderOpen, SlidersHorizontal, ChevronDown } from "lucide-react";
 import { listDeviations } from "../api/deviations";
 import { deleteDeviation as deleteDeviationRequest } from "../api/deviations";
 import { listAllDrivers } from "../api/drivers";
@@ -32,6 +32,9 @@ export function DeviationsPage() {
   const [priority, setPriority] = useState<Priority | "">("");
   const [typeId, setTypeId] = useState("");
   const [page, setPage] = useState(1);
+  // No celular os filtros ficam recolhidos (ocupavam quase uma tela antes da lista); abertos se
+  // a página já chega com algum filtro aplicado (ex: link "Ver Pendentes Vencidas" do painel).
+  const [filtersOpen, setFiltersOpen] = useState(Boolean(params.get("status")));
 
   const [newOpen, setNewOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -70,6 +73,7 @@ export function DeviationsPage() {
     queryFn: () => listDeviations(filters),
   });
   const deviations = result?.data ?? [];
+  const activeFilters = [departmentId, driverId, status, priority, typeId].filter(Boolean).length;
 
   async function handleDelete(id: number) {
     const ok = await confirm("Tem certeza que deseja excluir este registro de desvio?");
@@ -104,6 +108,19 @@ export function DeviationsPage() {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Título, Condutor, Placa, ID SAP..." className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-dark" />
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((v) => !v)}
+          aria-expanded={filtersOpen}
+          className="sm:hidden flex items-center justify-between w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700"
+        >
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4" /> Filtros
+            {activeFilters > 0 && <span className="bg-brand-dark text-white text-[11px] rounded-full px-2 py-0.5">{activeFilters}</span>}
+          </span>
+          <ChevronDown className={`w-4 h-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
+        </button>
+        <div className={`${filtersOpen ? "contents" : "hidden"} sm:contents`}>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Contrato / Setor</label>
           <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-dark">
@@ -144,6 +161,7 @@ export function DeviationsPage() {
             {types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
+        </div>
       </div>
 
       {!isLoading && deviations.length === 0 && (
@@ -155,8 +173,42 @@ export function DeviationsPage() {
 
       {deviations.length > 0 && (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full text-left border-collapse min-w-[768px]">
+          {/* Celular e tablet: cartões, para status e ações ficarem sempre à vista (na tabela eles
+              ficavam fora da tela, exigindo rolagem horizontal). */}
+          <ul className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3">
+            {deviations.map((d) => (
+              <li key={d.id} className="border border-gray-200 rounded-xl p-3.5 flex flex-col gap-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono font-bold text-xs text-brand-dark">{d.code}</div>
+                    <div className="text-[11px] text-gray-500 font-semibold">{formatDate(d.occurredAt)}</div>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    <PriorityBadge priority={d.priority} />
+                    <StatusBadge status={d.status} />
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-gray-900 text-sm break-words">{d.driver.name}</div>
+                  <div className="text-[11px] text-gray-400 font-mono">{d.plate}{d.frota && ` • ${d.frota}`}{d.sapId && ` • SAP ${d.sapId}`}</div>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-gray-800 text-xs break-words">{d.type.name}</div>
+                  <div className="text-[11px] text-gray-500 break-words">{d.department.name}</div>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-gray-100 mt-auto">
+                  <span className="text-[11px] font-semibold text-gray-500">{d.files.length} anexo(s)</span>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => setViewId(d.id)} className="p-2 hover:bg-gray-100 rounded-lg text-gray-700" title="Visualizar" aria-label="Visualizar"><Eye className="w-4 h-4" /></button>
+                    <button onClick={() => setEditing(d)} className="p-2 hover:bg-brand-light rounded-lg text-brand-dark" title="Editar" aria-label="Editar"><Edit3 className="w-4 h-4" /></button>
+                    <button onClick={() => handleDelete(d.id)} className="p-2 hover:bg-red-50 rounded-lg text-red-600" title="Excluir" aria-label="Excluir"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden lg:block overflow-x-auto custom-scrollbar">
+            <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-gray-50/90 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   <th className="py-4 px-4">ID / Ocorrência</th>

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, Plus, X } from "lucide-react";
 import { getDriver, getDriverDeviations, listAllDriversRanked } from "../api/drivers";
 import { getSettings } from "../api/settings";
 import { StatusBadge } from "../components/ui/Badge";
@@ -14,6 +14,9 @@ import { SimpleBar } from "../components/charts/SimpleBar";
 import { Deviation, Settings } from "../types";
 
 const HISTORY_PAGE_SIZE = 10;
+
+// Recorte do histórico: os cards "Tipos Repetidos" e "Pendentes" levam direto para cá já filtrados.
+type HistoryView = "all" | "repeated" | "pending";
 
 // As ações recomendadas em si são configuráveis (Regras de SLA/Farol) — aqui só mapeamos o
 // farol calculado para o campo correspondente em Settings.
@@ -31,9 +34,14 @@ export function DriverHistoryPage() {
   const [viewId, setViewId] = useState<number | null>(null);
   const [editing, setEditing] = useState<Deviation | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
+  const [historyView, setHistoryView] = useState<HistoryView>("all");
+  const [typeFilter, setTypeFilter] = useState("");
+  const historyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setHistoryPage(1);
+    setHistoryView("all");
+    setTypeFilter("");
   }, [driverId]);
 
   const { data: driver } = useQuery({ queryKey: ["driver", driverId], queryFn: () => getDriver(driverId!), enabled: !!driverId });
@@ -56,8 +64,33 @@ export function DriverHistoryPage() {
   const lastDev = sorted[0];
   const daysAgo = lastDev ? Math.floor((Date.now() - new Date(lastDev.occurredAt).getTime()) / 86_400_000) : null;
 
-  const historyTotalPages = Math.max(1, Math.ceil(sorted.length / HISTORY_PAGE_SIZE));
-  const pagedHistory = sorted.slice((historyPage - 1) * HISTORY_PAGE_SIZE, historyPage * HISTORY_PAGE_SIZE);
+  const repeatedTypes = useMemo(() => new Set(typeCounts.filter(([, c]) => c > 1).map(([t]) => t)), [typeCounts]);
+  const filteredHistory = sorted.filter(
+    (d) =>
+      (historyView === "all" ||
+        (historyView === "repeated" && repeatedTypes.has(d.type.name)) ||
+        (historyView === "pending" && d.status !== "FECHADO")) &&
+      (!typeFilter || d.type.name === typeFilter),
+  );
+  const hasFilter = historyView !== "all" || typeFilter !== "";
+
+  const historyTotalPages = Math.max(1, Math.ceil(filteredHistory.length / HISTORY_PAGE_SIZE));
+  const pagedHistory = filteredHistory.slice((historyPage - 1) * HISTORY_PAGE_SIZE, historyPage * HISTORY_PAGE_SIZE);
+
+  // Clicar de novo no card já ativo desfaz o filtro.
+  function showInHistory(view: HistoryView, type = "") {
+    const same = view === historyView && type === typeFilter;
+    setHistoryView(same ? "all" : view);
+    setTypeFilter(same ? "" : type);
+    setHistoryPage(1);
+    historyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function clearFilters() {
+    setHistoryView("all");
+    setTypeFilter("");
+    setHistoryPage(1);
+  }
+  const cardActive = (view: HistoryView) => (historyView === view && !typeFilter ? "ring-2 ring-offset-2 ring-brand-dark" : "");
 
   if (!driver) return <div className="text-center py-20 text-gray-400 text-sm">Carregando...</div>;
 
@@ -84,14 +117,26 @@ export function DriverHistoryPage() {
           <div className="text-2xl sm:text-3xl font-extrabold text-gray-900 my-2">{deviations.length}</div>
           <span className="text-[11px] text-gray-500 truncate">Principal: {typeCounts[0]?.[0] ?? "-"}</span>
         </div>
-        <div className="bg-white border-t-4 border-amber-500 rounded-xl p-4 text-center shadow-sm border border-gray-100 flex flex-col justify-between">
+        <button
+          type="button"
+          onClick={() => showInHistory("repeated")}
+          title="Ver no histórico só as ocorrências de tipos repetidos"
+          className={`bg-white border-t-4 border-amber-500 rounded-xl p-4 text-center shadow-sm border border-gray-100 flex flex-col justify-between cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition ${cardActive("repeated")}`}
+        >
           <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">Tipos Repetidos</span>
-          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900 my-2">{typeCounts.filter(([, c]) => c > 1).length}</div>
-        </div>
-        <div className="bg-white border-t-4 border-red-600 rounded-xl p-4 text-center shadow-sm border border-gray-100 flex flex-col justify-between">
+          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900 my-2">{repeatedTypes.size}</div>
+          <span className="text-[11px] text-amber-700 font-semibold">Ver ocorrências ↓</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => showInHistory("pending")}
+          title="Ver no histórico só as tratativas pendentes"
+          className={`bg-white border-t-4 border-red-600 rounded-xl p-4 text-center shadow-sm border border-gray-100 flex flex-col justify-between cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition ${cardActive("pending")}`}
+        >
           <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">Pendentes</span>
           <div className="text-2xl sm:text-3xl font-extrabold text-red-600 my-2">{pendCount}</div>
-        </div>
+          <span className="text-[11px] text-red-700 font-semibold">Ver ocorrências ↓</span>
+        </button>
         <div className="bg-white border-t-4 border-emerald-600 rounded-xl p-4 text-center shadow-sm border border-gray-100 flex flex-col justify-between">
           <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">% Concluído</span>
           <div className="text-2xl sm:text-3xl font-extrabold text-gray-900 my-2">{closedPct}%</div>
@@ -119,6 +164,7 @@ export function DriverHistoryPage() {
         </div>
         <div className="lg:col-span-6 bg-white p-5 rounded-2xl shadow-sm border border-gray-200">
           <h3 className="font-extrabold text-[#0b2343] text-sm sm:text-base uppercase tracking-wide border-b-2 border-amber-400 pb-2 mb-4">Consolidado Individual</h3>
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr className="bg-[#0b2343] text-white uppercase text-[11px] tracking-wider">
@@ -129,7 +175,12 @@ export function DriverHistoryPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {typeCounts.map(([t, qty]) => (
-                <tr key={t}>
+                <tr
+                  key={t}
+                  onClick={() => showInHistory("all", t)}
+                  title="Ver este tipo no histórico"
+                  className={`cursor-pointer hover:bg-brand-light/40 transition ${typeFilter === t ? "bg-brand-light/60" : ""}`}
+                >
                   <td className="py-2.5 px-3 font-semibold text-gray-800">{t}</td>
                   <td className="py-2.5 px-3 text-center font-extrabold text-gray-900">{qty}</td>
                   <td className="py-2.5 px-3 text-center text-gray-600">{Math.round((qty / deviations.length) * 100)}%</td>
@@ -137,27 +188,85 @@ export function DriverHistoryPage() {
               ))}
             </tbody>
           </table>
+          </div>
+          <p className="text-[11px] text-gray-400 mt-2">Clique num tipo para ver as ocorrências dele no histórico.</p>
         </div>
       </div>
 
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 space-y-4">
+      <div ref={historyRef} className="scroll-mt-32 lg:scroll-mt-24 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-200 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
           <h3 className="font-extrabold text-[#0b2343] text-sm sm:text-base uppercase tracking-wide">Histórico Detalhado de Ocorrências</h3>
           <button onClick={() => setNewDeviationOpen(true)} className="bg-brand-dark hover:bg-brand-darker text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 self-start sm:self-auto">
             <Plus className="w-3.5 h-3.5" /> Registrar Desvio
           </button>
         </div>
+        {sorted.length > 0 && (
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+            <div className="inline-flex rounded-xl bg-gray-100 p-1 self-start" role="group" aria-label="Recorte do histórico">
+              {([
+                ["all", `Todos (${sorted.length})`],
+                ["repeated", `Repetidos (${sorted.filter((d) => repeatedTypes.has(d.type.name)).length})`],
+                ["pending", `Pendentes (${pendCount})`],
+              ] as [HistoryView, string][]).map(([view, label]) => (
+                <button
+                  key={view}
+                  type="button"
+                  onClick={() => {
+                    setHistoryView(view);
+                    setHistoryPage(1);
+                  }}
+                  aria-pressed={historyView === view}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                    historyView === view ? "bg-white text-brand-dark shadow-sm" : "text-gray-500 hover:text-gray-800"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <select
+              value={typeFilter}
+              onChange={(e) => {
+                setTypeFilter(e.target.value);
+                setHistoryPage(1);
+              }}
+              aria-label="Filtrar por tipo de desvio"
+              className="w-full lg:w-72 border border-gray-200 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-lime"
+            >
+              <option value="">Todos os tipos de desvio</option>
+              {typeCounts.map(([t, qty]) => (
+                <option key={t} value={t}>
+                  {t} ({qty})
+                </option>
+              ))}
+            </select>
+            {hasFilter && (
+              <button type="button" onClick={clearFilters} className="text-xs font-bold text-gray-500 hover:text-red-600 flex items-center gap-1 self-start lg:self-auto lg:ml-auto">
+                <X className="w-3.5 h-3.5" /> Limpar filtros
+              </button>
+            )}
+          </div>
+        )}
+        {hasFilter && (
+          <p className="text-xs text-gray-500">
+            Mostrando <b>{filteredHistory.length}</b> de {sorted.length} ocorrências.
+          </p>
+        )}
         <div className="divide-y divide-gray-100">
           {sorted.length === 0 && <p className="text-xs text-gray-400 italic py-4">Nenhuma ocorrência registrada para este condutor.</p>}
+          {sorted.length > 0 && filteredHistory.length === 0 && (
+            <p className="text-xs text-gray-400 italic py-4">Nenhuma ocorrência com esses filtros.</p>
+          )}
           {pagedHistory.map((d) => (
             <div key={d.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="font-mono text-xs font-bold text-brand-dark">{d.code}</span>
                   <span className="text-xs text-gray-400">&bull; {formatDate(d.occurredAt)} &bull; {d.plate}</span>
+                  <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">{d.type.name}</span>
                 </div>
-                <p className="text-sm font-bold text-gray-900 mt-0.5">{d.title}</p>
-                <p className="text-xs text-gray-500">Medida: {d.action?.name ?? "-"} &bull; Resp: {d.owner}</p>
+                <p className="text-sm font-bold text-gray-900 mt-0.5 break-words">{d.title}</p>
+                <p className="text-xs text-gray-500 break-words">Medida: {d.action?.name ?? "-"} &bull; Resp: {d.owner}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <StatusBadge status={d.status} />
@@ -166,8 +275,8 @@ export function DriverHistoryPage() {
             </div>
           ))}
         </div>
-        {sorted.length > 0 && (
-          <Pagination page={historyPage} totalPages={historyTotalPages} total={sorted.length} pageSize={HISTORY_PAGE_SIZE} onPageChange={setHistoryPage} />
+        {filteredHistory.length > 0 && (
+          <Pagination page={historyPage} totalPages={historyTotalPages} total={filteredHistory.length} pageSize={HISTORY_PAGE_SIZE} onPageChange={setHistoryPage} />
         )}
       </div>
 
