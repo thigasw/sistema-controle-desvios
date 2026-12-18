@@ -1,4 +1,4 @@
-import { LayoutDashboard, ClipboardList, Users, Sliders, SlidersHorizontal, UserCog, AlertTriangle, LucideIcon } from "lucide-react";
+import { LayoutDashboard, ClipboardList, Users, History, Sliders, SlidersHorizontal, UserCog, AlertTriangle, LucideIcon } from "lucide-react";
 import { Role } from "../../types";
 
 export interface NavItem {
@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Painel Gerencial", icon: LayoutDashboard },
   { to: "/desvios", label: "Desvios & Tratativas", icon: ClipboardList },
   { to: "/condutores", label: "Condutores", icon: Users },
+  { to: "/historico-farol", label: "Histórico de Farol", icon: History },
   { to: "/parametros", label: "Parâmetros", icon: Sliders, roles: ["ADMIN", "GESTOR"] },
   { to: "/regras-sla", label: "Regras de SLA / Farol", icon: SlidersHorizontal, roles: ["ADMIN", "GESTOR"] },
   { to: "/usuarios", label: "Gestão de Usuários", icon: UserCog, roles: ["ADMIN"] },

@@ -1,7 +1,7 @@
 import { api } from "./client";
-import { Driver, DriverLite, Deviation, DriverStatus, Paginated } from "../types";
+import { Driver, DriverLite, Deviation, DriverStatus, DriverStatusFilter, Paginated } from "../types";
 
-export async function listDrivers(params: { search?: string; departmentId?: string; page?: number; pageSize?: number }) {
+export async function listDrivers(params: { search?: string; departmentId?: string; status?: DriverStatusFilter; page?: number; pageSize?: number }) {
   const { data } = await api.get<Paginated<Driver>>("/drivers", { params });
   return data;
 }
@@ -34,6 +34,7 @@ export interface DriverInput {
   registration: string;
   departmentId: string;
   status?: DriverStatus;
+  dismissedAt?: string | null; // "AAAA-MM-DD", só para DESLIGADO
 }
 
 export async function createDriver(payload: DriverInput, idempotencyKey?: string) {

@@ -10,6 +10,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { DeviationsPage } from "./pages/DeviationsPage";
 import { DriversPage } from "./pages/DriversPage";
 import { DriverHistoryPage } from "./pages/DriverHistoryPage";
+import { FarolHistoryPage } from "./pages/FarolHistoryPage";
 import { ParametersPage } from "./pages/ParametersPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -33,6 +34,7 @@ export default function App() {
                   <Route path="/desvios" element={<DeviationsPage />} />
                   <Route path="/condutores" element={<DriversPage />} />
                   <Route path="/condutores/:driverId" element={<DriverHistoryPage />} />
+                  <Route path="/historico-farol" element={<FarolHistoryPage />} />
                   <Route element={<RequireRole roles={["ADMIN", "GESTOR"]} />}>
                     <Route path="/parametros" element={<ParametersPage />} />
                     <Route path="/regras-sla" element={<SettingsPage />} />

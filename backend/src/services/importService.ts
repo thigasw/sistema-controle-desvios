@@ -2,6 +2,7 @@ import { Priority, DeviationStatus, Prisma } from "@prisma/client";
 import { withTransaction } from "../lib/prisma";
 import { logAudit } from "./auditService";
 import { parseCalendarDate } from "../utils/calendarDate";
+import { syncDriverFarol } from "./farolHistoryService";
 
 export interface ImportRow {
   date: string; // ISO "YYYY-MM-DD"
@@ -80,7 +81,12 @@ const lookupKey = (name: string) => name.trim().toLowerCase();
 export async function importDeviations(rows: ImportRow[], mode: "append" | "replace", userId?: string) {
   return withTransaction(
     async (tx) => {
+      // Condutores cujo farol pode mudar: no "substituir", todos que tinham desvios ativos.
+      const affectedDrivers = new Set<string>();
       if (mode === "replace") {
+        (await tx.deviation.findMany({ where: { deletedAt: null }, select: { driverId: true }, distinct: ["driverId"] })).forEach((d) =>
+          affectedDrivers.add(d.driverId),
+        );
         await tx.deviation.updateMany({ where: { deletedAt: null }, data: { deletedAt: new Date() } });
       }
 
@@ -182,8 +188,10 @@ export async function importDeviations(rows: ImportRow[], mode: "append" | "repl
 
       if (toCreate.length) await tx.deviation.createMany({ data: toCreate });
       const imported = toCreate.length;
+      toCreate.forEach((d) => affectedDrivers.add(d.driverId));
 
       await logAudit({ action: "IMPORT", entity: "Deviation", userId, metadata: { imported, skipped, newDrivers, mode } }, tx);
+      await syncDriverFarol(tx, affectedDrivers, "IMPORTACAO", { userId });
       return { imported, skipped, newDrivers };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeoutMs: 120_000, maxRetries: 5 },

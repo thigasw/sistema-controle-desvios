@@ -45,6 +45,7 @@ enum DriverStatus {
   EM_RECICLAGEM
   AFASTADO
   INATIVO
+  DESLIGADO // saiu da empresa: some da operação, mas mantém cadastro e histórico
 }
 
 enum AuditAction {
@@ -132,16 +133,57 @@ model Driver {
   name         String
   registration String // matrícula / RE
   status       DriverStatus @default(ATIVO)
+  dismissedAt  DateTime? // data do desligamento (data de calendário, meia-noite UTC)
   departmentId String
   department   Department   @relation(fields: [departmentId], references: [id])
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   deletedAt    DateTime?
 
-  deviations Deviation[]
+  deviations  Deviation[]
+  farolEvents DriverFarolEvent[]
 
   @@index([deletedAt])
   @@map("drivers")
+}
+
+enum FarolLevel {
+  NORMAL
+  ATENCAO
+  CRITICO
+}
+
+// O que provocou a mudança de pontos/farol.
+enum FarolReason {
+  DESVIO_REGISTRADO
+  TRATATIVA_CONCLUIDA
+  DESVIO_REABERTO
+  DESVIO_ALTERADO // ex: gravidade alterada, desvio movido para outro condutor
+  DESVIO_EXCLUIDO
+  IMPORTACAO
+  PARAMETROS // pesos/limiares do farol alterados em Regras de SLA/Farol
+}
+
+// Histórico de pontuação/farol do condutor: uma linha a cada vez que os pontos ou o farol mudam.
+// Só cresce (nunca é editado) — é a base da tela de reincidência de farol.
+model DriverFarolEvent {
+  id            String      @id @default(cuid())
+  driverId      String
+  driver        Driver      @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  fromFarol     FarolLevel
+  toFarol       FarolLevel
+  fromPoints    Int
+  toPoints      Int
+  pendingCount  Int // desvios pendentes (Aberto/Em Tratativa) depois da mudança
+  reason        FarolReason
+  deviationId   Int? // desvio que provocou a mudança (sem FK: o histórico sobrevive à exclusão)
+  userId        String?
+  reconstructed Boolean     @default(false) // true = recalculado do passado na implantação
+  occurredAt    DateTime    @default(now())
+
+  @@index([driverId, occurredAt])
+  @@index([occurredAt])
+  @@map("driver_farol_events")
 }
 
 model Deviation {

@@ -4,13 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Plus, X } from "lucide-react";
 import { getDriver, getDriverDeviations, listAllDriversRanked } from "../api/drivers";
 import { getSettings } from "../api/settings";
-import { StatusBadge } from "../components/ui/Badge";
+import { DriverStatusBadge, StatusBadge } from "../components/ui/Badge";
 import { Pagination } from "../components/ui/Pagination";
 import { formatDate } from "../utils/labels";
 import { NewDeviationModal } from "../components/deviations/NewDeviationModal";
 import { ViewDeviationModal } from "../components/deviations/ViewDeviationModal";
 import { DeviationFormModal } from "../components/deviations/DeviationFormModal";
 import { SimpleBar } from "../components/charts/SimpleBar";
+import { DriverFarolSection } from "../components/farol/DriverFarolSection";
 import { Deviation, Settings } from "../types";
 
 const HISTORY_PAGE_SIZE = 10;
@@ -98,7 +99,10 @@ export function DriverHistoryPage() {
     <div className="space-y-6">
       <div className="bg-[#0b2343] text-white rounded-2xl p-5 sm:p-6 shadow-lg border-b-4 border-brand-lime flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-lg sm:text-2xl font-extrabold tracking-wide uppercase">{driver.name}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg sm:text-2xl font-extrabold tracking-wide uppercase">{driver.name}</h2>
+            {driver.status !== "ATIVO" && <DriverStatusBadge status={driver.status} dismissedAt={driver.dismissedAt} className="bg-white/15! text-white! border-white/30!" />}
+          </div>
           <p className="text-xs sm:text-sm text-blue-200 mt-1">RE: {driver.registration} • {driver.department?.name}</p>
         </div>
         <button onClick={() => navigate("/condutores")} className="bg-white/10 hover:bg-white/20 text-white border border-white/25 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 shrink-0">
@@ -110,7 +114,7 @@ export function DriverHistoryPage() {
         <div className="bg-red-50 border-t-4 border-[#0b2343] rounded-xl p-4 text-center shadow-sm flex flex-col justify-between">
           <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">Farol • Ranking</span>
           <div className="text-xl sm:text-2xl font-extrabold text-red-600 my-2">{driver.farol}</div>
-          <span className="text-[11px] text-gray-600 font-medium">#{rankIdx + 1} de {allDrivers.length} • {driver.points} pts</span>
+          <span className="text-[11px] text-gray-600 font-medium" title="Pontos dos desvios ainda pendentes (Aberto / Em Tratativa)">#{rankIdx + 1} de {allDrivers.length} • {driver.points} pts pendentes</span>
         </div>
         <div className="bg-white border-t-4 border-[#0b2343] rounded-xl p-4 text-center shadow-sm border border-gray-100 flex flex-col justify-between">
           <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">Total de Desvios</span>
@@ -154,6 +158,8 @@ export function DriverHistoryPage() {
           <span className="font-bold text-gray-900">{recommendationFor(driver.farol, settings)}</span>
         </div>
       </div>
+
+      <DriverFarolSection driverId={driver.id} driverName={driver.name} settings={settings} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-6 bg-white p-5 rounded-2xl shadow-sm border border-gray-200">

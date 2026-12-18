@@ -5,10 +5,11 @@ import { logAudit } from "./auditService";
 import { getSettings } from "./settingsService";
 import { getVehicleFrotaMap, maybeSetVehicleFrotaFromDeviation } from "./vehicleService";
 import { addUtcMonths, calendarDayOf, localDayOf, parseCalendarDate, parseCalendarMonth } from "../utils/calendarDate";
+import { deviationCode } from "./deviationCode";
+import { reasonForStatusChange, syncDriverFarol } from "./farolHistoryService";
 
-export function deviationCode(id: number, createdAt: Date) {
-  return `DEV-${createdAt.getFullYear()}-${String(id).padStart(3, "0")}`;
-}
+
+export { deviationCode };
 
 // SLA real: comparado a data de fechamento (ou "agora", se ainda aberto) contra a data do evento.
 // Substitui o campo "slaOnTime" fixo da versão legada, que nunca refletia o prazo verdadeiro.
@@ -158,6 +159,7 @@ export async function createDeviation(data: DeviationInput, userId?: string) {
     });
     await maybeSetVehicleFrotaFromDeviation(deviation.plate, data.frota, userId, tx);
     await logAudit({ action: "CREATE", entity: "Deviation", entityId: String(deviation.id), userId }, tx);
+    await syncDriverFarol(tx, [deviation.driverId], "DESVIO_REGISTRADO", { deviationId: deviation.id, userId });
     return deviation;
   });
 }
@@ -202,6 +204,11 @@ export async function updateDeviation(id: number, data: Partial<DeviationInput>,
     });
     await maybeSetVehicleFrotaFromDeviation(deviation.plate, data.frota, userId, tx);
     await logAudit({ action: "UPDATE", entity: "Deviation", entityId: String(id), userId }, tx);
+    // Os dois condutores, se o desvio mudou de condutor (um perde os pontos, o outro ganha).
+    await syncDriverFarol(tx, [existing.driverId, deviation.driverId], reasonForStatusChange(existing.status, deviation.status), {
+      deviationId: id,
+      userId,
+    });
     return deviation;
   });
 }
@@ -219,5 +226,7 @@ export async function softDeleteDeviation(id: number, userId?: string) {
       return;
     }
     await logAudit({ action: "DELETE", entity: "Deviation", entityId: String(id), userId }, tx);
+    const { driverId } = await tx.deviation.findUniqueOrThrow({ where: { id }, select: { driverId: true } });
+    await syncDriverFarol(tx, [driverId], "DESVIO_EXCLUIDO", { deviationId: id, userId });
   });
 }

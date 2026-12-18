@@ -12,6 +12,7 @@ export async function resetDb() {
   await prisma.auditLog.deleteMany();
   await prisma.deviationFile.deleteMany();
   await prisma.deviation.deleteMany();
+  await prisma.driverFarolEvent.deleteMany();
   await prisma.driver.deleteMany();
   await prisma.escalationRule.deleteMany();
   await prisma.vehicle.deleteMany();

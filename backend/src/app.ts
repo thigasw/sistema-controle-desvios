@@ -14,6 +14,7 @@ import settingsRoutes from "./routes/settings.routes";
 import adminRoutes from "./routes/admin.routes";
 import vehicleRoutes from "./routes/vehicles.routes";
 import escalationRoutes from "./routes/escalation.routes";
+import farolHistoryRoutes from "./routes/farolHistory.routes";
 
 export const app = express();
 
@@ -37,6 +38,7 @@ app.use("/api/settings", settingsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/vehicles", vehicleRoutes);
 app.use("/api/escalation-rules", escalationRoutes);
+app.use("/api/farol-history", farolHistoryRoutes);
 
 app.use((_req, res) => res.status(404).json({ error: "Rota não encontrada." }));
 

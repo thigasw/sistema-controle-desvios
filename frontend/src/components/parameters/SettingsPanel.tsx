@@ -94,32 +94,32 @@ export function SettingsPanel() {
           {field(
             "farolWeightBaixa",
             "Peso gravidade Leve",
-            "Pontos somados ao total do condutor para cada desvio registrado como Leve. Quanto maior o peso, mais rápido esse tipo de desvio empurra o condutor para os faróis Atenção/Crítico.",
+            "Pontos somados ao condutor para cada desvio Leve PENDENTE (Aberto ou Em Tratativa). Ao concluir a tratativa, os pontos saem e o farol desce. Quanto maior o peso, mais rápido esse tipo de desvio empurra o condutor para Atenção/Crítico.",
           )}
           {field(
             "farolWeightMedia",
             "Peso gravidade Médio",
-            "Pontos somados ao total do condutor para cada desvio registrado como Médio.",
+            "Pontos somados ao condutor para cada desvio Médio pendente (saem ao concluir a tratativa).",
           )}
           {field(
             "farolWeightAlta",
             "Peso gravidade Grave",
-            "Pontos somados ao total do condutor para cada desvio registrado como Grave.",
+            "Pontos somados ao condutor para cada desvio Grave pendente (saem ao concluir a tratativa).",
           )}
           {field(
             "farolWeightCritica",
             "Peso gravidade Gravíssimo",
-            "Pontos somados ao total do condutor para cada desvio registrado como Gravíssimo — normalmente o maior peso, por ser a gravidade mais severa.",
+            "Pontos somados ao condutor para cada desvio Gravíssimo pendente (saem ao concluir a tratativa) — normalmente o maior peso, por ser a gravidade mais severa.",
           )}
           {field(
             "farolAtencaoThreshold",
             "Limiar farol Atenção (pts)",
-            "Pontuação mínima acumulada para o condutor ser classificado como \"Atenção\" (ou ter 2+ desvios no total, o que vier primeiro). Afeta quem aparece como condutor de atenção no ranking e no Dashboard.",
+            "Pontuação mínima (somando só os desvios pendentes) para o condutor ficar em \"Atenção\" — ou ter 2+ desvios pendentes. Alterar este valor recalcula o farol de todos e fica registrado no Histórico de Farol.",
           )}
           {field(
             "farolCriticoThreshold",
             "Limiar farol Crítico (pts)",
-            "Pontuação mínima para o condutor virar \"Crítico\" (ou ter 2+ desvios Grave/Gravíssimo, ou 4+ desvios no total). Define quem entra na contagem de \"Condutores Críticos\" do Dashboard.",
+            "Pontuação mínima (somando só os desvios pendentes) para o condutor virar \"Crítico\" — ou ter 2+ desvios Grave/Gravíssimo pendentes, ou 4+ pendentes. Concluir tratativas tira o condutor do Crítico. Alterar este valor fica registrado no Histórico de Farol.",
           )}
         </div>
 

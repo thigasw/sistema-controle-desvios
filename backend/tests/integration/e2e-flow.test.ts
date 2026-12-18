@@ -67,7 +67,7 @@ describe("fluxo de ponta a ponta", () => {
     const all = await request(app).get("/api/deviations").set(auth(token));
     expect(all.body.total).toBe(1);
     expect(all.body.data[0].frota).toBe("F-200");
-    expect(all.body.data[0].code).toMatch(/^DEV-\d{4}-\d{3}$/);
+    expect(all.body.data[0].code).toMatch(/^DEV-\d{4}-\d{3,}$/);
     const filtered = await request(app).get("/api/deviations").query({ status: "FECHADO" }).set(auth(token));
     expect(filtered.body.total).toBe(0);
     const searched = await request(app).get("/api/deviations").query({ search: "pedro" }).set(auth(token));

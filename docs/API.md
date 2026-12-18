@@ -20,7 +20,8 @@ Authorization: Bearer <token>
 
 ## Condutores
 
-Todas as listagens abaixo aceitam os parâmetros de filtro `search` (nome/matrícula) e `departmentId`.
+Todas as listagens abaixo aceitam os parâmetros de filtro `search` (nome/matrícula), `departmentId`
+e `status` (um status do condutor, ou `NAO_DESLIGADO` para todos que ainda estão na empresa).
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -29,7 +30,8 @@ Todas as listagens abaixo aceitam os parâmetros de filtro `search` (nome/matrí
 | GET | `/drivers?ranking=true` | Lista **completa, sem paginação, com farol/pontos** — uso interno para calcular a posição de um condutor específico no ranking geral (ex: "#12 de 150") |
 | GET | `/drivers/:id` | Detalhe de um condutor |
 | GET | `/drivers/:id/deviations` | Todos os desvios do condutor |
-| POST | `/drivers` | Cria condutor `{ name, registration, departmentId, status? }` |
+| GET | `/drivers/:id/farol-history` | Evolução de farol/pontos do condutor, em ordem cronológica |
+| POST | `/drivers` | Cria condutor `{ name, registration, departmentId, status?, dismissedAt? }`. `status: "DESLIGADO"` mantém cadastro e desvios; `dismissedAt` (AAAA-MM-DD) é a data do desligamento (padrão: hoje) |
 | PUT | `/drivers/:id` | Atualiza condutor (campos parciais) |
 | DELETE | `/drivers/:id` | Remove (soft delete) |
 
@@ -80,6 +82,15 @@ Todas as listagens abaixo aceitam os parâmetros de filtro `search` (nome/matrí
 | Método | Rota | Descrição |
 |---|---|---|
 | GET | `/dashboard?departmentId=&priority=&typeId=&monthStart=&monthEnd=` | KPIs, séries mensais, top condutores/veículos, distribuições por status/departamento/prioridade/tipo, atividade recente |
+
+## Histórico de farol
+
+Qualquer usuário logado. Filtros comuns: `search`, `departmentId`, `dateStart`, `dateEnd` (AAAA-MM-DD, dias de Brasília).
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/farol-history/recurrence` | Resumo do período + ranking por condutor: entradas em Crítico/Atenção, recuperações, pico de pontos, farol atual |
+| GET | `/farol-history/events?toFarol=&reason=&driverId=&page=&pageSize=` | Linha do tempo paginada (mais recente primeiro), com o código do desvio que provocou cada mudança |
 
 ## Configurações (Settings)
 

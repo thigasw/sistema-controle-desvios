@@ -1,8 +1,9 @@
-import { Priority } from "@prisma/client";
+import { DeviationStatus, Priority } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { getSettings } from "./settingsService";
-import { computeSla, deviationCode } from "./deviationService";
-import { computeFarolFromDeviations } from "./driverService";
+import { computeSla } from "./deviationService";
+import { deviationCode } from "./deviationCode";
+import { computeFarolFromDeviations } from "./farolRules";
 import { getVehicleFrotaMap } from "./vehicleService";
 import { addUtcDays, calendarMonthKey, parseCalendarDate } from "../utils/calendarDate";
 
@@ -86,12 +87,12 @@ export async function getDashboard(filters: DashboardFilters) {
       where: { deletedAt: null, departmentId: filters.departmentId || undefined },
       select: { id: true },
     }),
-    prisma.deviation.findMany({ where: { deletedAt: null }, select: { driverId: true, priority: true } }),
+    prisma.deviation.findMany({ where: { deletedAt: null }, select: { driverId: true, priority: true, status: true } }),
   ]);
-  const deviationsByDriver = new Map<string, { priority: Priority }[]>();
+  const deviationsByDriver = new Map<string, { priority: Priority; status: DeviationStatus }[]>();
   allDeviationsLite.forEach((d) => {
     const list = deviationsByDriver.get(d.driverId) ?? [];
-    list.push({ priority: d.priority });
+    list.push({ priority: d.priority, status: d.status });
     deviationsByDriver.set(d.driverId, list);
   });
 
@@ -142,6 +143,9 @@ export async function getDashboard(filters: DashboardFilters) {
       id: entry.driver.id,
       name: entry.driver.name,
       registration: entry.driver.registration,
+      // Desligados continuam no ranking (o histórico conta), mas a tela os marca como tal.
+      status: entry.driver.status,
+      dismissedAt: entry.driver.dismissedAt,
       total: entry.total,
       points: farolData.points,
       farol: farolData.farol,

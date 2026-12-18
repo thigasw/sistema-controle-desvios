@@ -2,6 +2,7 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import { computeSla, deviationCode } from "../../src/services/deviationService";
 import { computeFarolFromDeviations } from "../../src/services/driverService";
+import { replayFarolTimeline } from "../../src/services/farolRules";
 import { mapPriority, mapStatus, naturalKey, normalize } from "../../src/services/importService";
 import { deviationUploadDir, isAllowedUpload, resolveStoredPath, uploadRoot } from "../../src/middleware/upload";
 
@@ -72,6 +73,57 @@ describe("computeFarolFromDeviations", () => {
   it("4 ou mais desvios é Crítico mesmo sendo leves", () => {
     const leves = Array.from({ length: 4 }, () => ({ priority: "BAIXA" as const }));
     expect(computeFarolFromDeviations(leves, settings).farol).toBe("Crítico");
+  });
+
+  it("tratativa concluída não soma pontos: só os pendentes contam para o farol", () => {
+    const r = computeFarolFromDeviations(
+      [
+        { priority: "ALTA", status: "FECHADO" },
+        { priority: "ALTA", status: "FECHADO" },
+        { priority: "BAIXA", status: "EM_TRATATIVA" },
+      ],
+      settings,
+    );
+    expect(r).toMatchObject({ points: 1, farol: "Normal", pendingCount: 1, total: 3, criticalCount: 2 });
+  });
+
+  it("concluir aos poucos desce o farol: Crítico → Atenção → Normal", () => {
+    const devs = [
+      { priority: "ALTA" as const, status: "ABERTO" as const },
+      { priority: "ALTA" as const, status: "ABERTO" as const },
+    ];
+    expect(computeFarolFromDeviations(devs, settings).farol).toBe("Crítico");
+    expect(computeFarolFromDeviations([{ ...devs[0], status: "FECHADO" }, devs[1]], settings).farol).toBe("Atenção");
+    expect(computeFarolFromDeviations(devs.map((d) => ({ ...d, status: "FECHADO" as const })), settings).farol).toBe("Normal");
+  });
+});
+
+describe("replayFarolTimeline (reconstrução do passado)", () => {
+  const at = (iso: string) => new Date(iso);
+
+  it("gera um evento a cada mudança, na ordem das datas, com o motivo certo", () => {
+    const events = replayFarolTimeline(
+      [
+        { id: 1, priority: "ALTA", registeredAt: at("2026-01-01T12:00:00Z"), closedAt: at("2026-01-20T12:00:00Z") },
+        { id: 2, priority: "ALTA", registeredAt: at("2026-01-10T12:00:00Z"), closedAt: at("2026-01-25T12:00:00Z") },
+      ],
+      settings,
+    );
+    expect(events.map((e) => [e.fromFarol, e.toFarol, e.toPoints, e.reason, e.deviationId])).toEqual([
+      ["NORMAL", "ATENCAO", 6, "DESVIO_REGISTRADO", 1],
+      ["ATENCAO", "CRITICO", 12, "DESVIO_REGISTRADO", 2],
+      ["CRITICO", "ATENCAO", 6, "TRATATIVA_CONCLUIDA", 1],
+      ["ATENCAO", "NORMAL", 0, "TRATATIVA_CONCLUIDA", 2],
+    ]);
+  });
+
+  it("conclusão com data anterior ao registro (planilha) não deixa pontos negativos", () => {
+    const events = replayFarolTimeline(
+      [{ id: 1, priority: "CRITICA", registeredAt: at("2026-03-10T12:00:00Z"), closedAt: at("2026-03-01T00:00:00Z") }],
+      settings,
+    );
+    expect(events.map((e) => e.toPoints)).toEqual([10, 0]);
+    expect(events.at(-1)!.toFarol).toBe("NORMAL");
   });
 });
 

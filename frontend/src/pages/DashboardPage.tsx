@@ -10,7 +10,7 @@ import { MonthlyEvolutionChart } from "../components/charts/MonthlyEvolutionChar
 import { SlaTrendChart } from "../components/charts/SlaTrendChart";
 import { SimpleDoughnut } from "../components/charts/SimpleDoughnut";
 import { SimpleBar } from "../components/charts/SimpleBar";
-import { FarolBadge, StatusBadge } from "../components/ui/Badge";
+import { DriverStatusBadge, FarolBadge, StatusBadge } from "../components/ui/Badge";
 import { formatDate, formatPercent, PRIORITY_LABEL } from "../utils/labels";
 import { Priority } from "../types";
 import { NewDeviationModal } from "../components/deviations/NewDeviationModal";
@@ -186,18 +186,29 @@ export function DashboardPage() {
             {data.topDrivers.map((m, idx) => {
               const maxDevs = Math.max(...data.topDrivers.map((d) => d.total), 1);
               const pct = Math.round((m.total / maxDevs) * 100);
+              const dismissed = m.status === "DESLIGADO";
               return (
-                <div key={m.id} onClick={() => navigate(`/condutores/${m.id}`)} className="p-3 bg-gray-50 hover:bg-gray-100 rounded-xl border border-gray-200/70 transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div
+                  key={m.id}
+                  onClick={() => navigate(`/condutores/${m.id}`)}
+                  className={`p-3 rounded-xl transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                    dismissed ? "bg-gray-100 hover:bg-gray-200/70 border border-dashed border-gray-300" : "bg-gray-50 hover:bg-gray-100 border border-gray-200/70"
+                  }`}
+                >
                   <div className="flex items-center space-x-3 min-w-0">
-                    <span className="w-6 h-6 rounded-full bg-brand-dark text-white text-xs font-bold flex items-center justify-center shrink-0">#{idx + 1}</span>
+                    <span className={`w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${dismissed ? "bg-gray-400" : "bg-brand-dark"}`}>#{idx + 1}</span>
                     <div className="min-w-0">
-                      <h4 className="text-xs sm:text-sm font-bold text-gray-900 truncate">{m.name}</h4>
-                      <p className="text-[11px] text-gray-500 truncate">RE: {m.registration}</p>
+                      <h4 className={`text-xs sm:text-sm font-bold truncate ${dismissed ? "text-gray-500" : "text-gray-900"}`}>{m.name}</h4>
+                      {/* Selo na linha da matrícula, para não roubar espaço do nome. */}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <p className="text-[11px] text-gray-500 truncate">RE: {m.registration}</p>
+                        {dismissed && <DriverStatusBadge status={m.status} dismissedAt={m.dismissedAt} className="shrink-0" />}
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center space-x-3 shrink-0">
+                  <div className={`flex items-center space-x-3 shrink-0 ${dismissed ? "opacity-70 grayscale" : ""}`}>
                     <div className="w-24 sm:w-32 bg-gray-200 rounded-full h-2 overflow-hidden hidden sm:block">
-                      <div className="bg-brand-dark h-full rounded-full" style={{ width: `${pct}%` }} />
+                      <div className={`h-full rounded-full ${dismissed ? "bg-gray-400" : "bg-brand-dark"}`} style={{ width: `${pct}%` }} />
                     </div>
                     <span className="text-xs font-extrabold text-gray-900">{m.total} desvios</span>
                     <FarolBadge farol={m.farol} />

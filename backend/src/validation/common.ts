@@ -6,7 +6,9 @@ import { z } from "zod";
 
 export const PRIORITIES = ["BAIXA", "MEDIA", "ALTA", "CRITICA"] as const;
 export const STATUSES = ["ABERTO", "EM_TRATATIVA", "FECHADO"] as const;
-export const DRIVER_STATUSES = ["ATIVO", "EM_RECICLAGEM", "AFASTADO", "INATIVO"] as const;
+export const DRIVER_STATUSES = ["ATIVO", "EM_RECICLAGEM", "AFASTADO", "INATIVO", "DESLIGADO"] as const;
+// Filtro da lista: um status específico ou "NAO_DESLIGADO" (todos que ainda estão na empresa).
+export const DRIVER_STATUS_FILTERS = [...DRIVER_STATUSES, "NAO_DESLIGADO"] as const;
 export const ROLES = ["ADMIN", "GESTOR", "OPERADOR"] as const;
 
 // ID numérico (Deviation.id é autoincrement).

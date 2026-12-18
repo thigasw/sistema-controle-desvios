@@ -24,26 +24,52 @@ regras de negócio funcionam hoje na v2, como referência para discussões futur
 
 ### 2.1 Farol de criticidade do condutor
 
-Calculado em `backend/src/services/driverService.ts::computeDriverFarol`, a partir de **todos** os
-desvios não excluídos do condutor:
+Calculado em `backend/src/services/farolRules.ts::computeFarolFromDeviations` (função pura, a mesma
+usada no cálculo ao vivo, no histórico e na reconstrução do passado), a partir dos desvios
+**pendentes** (status Aberto ou Em Tratativa) e não excluídos do condutor:
 
 ```
-pontos = Σ peso(gravidade de cada desvio)     // pesos em Settings (padrão: Crítica=10, Alta=6, Média=3, Baixa=1)
+pontos = Σ peso(gravidade de cada desvio PENDENTE)   // pesos em Settings (padrão: Crítica=10, Alta=6, Média=3, Baixa=1)
 
 farol = "Crítico"  se pontos >= Settings.farolCriticoThreshold (padrão 15)
-                     OU nº de desvios Crítica/Alta >= 2
-                     OU total de desvios >= 4
+                     OU nº de desvios Crítica/Alta pendentes >= 2
+                     OU desvios pendentes >= 4
 farol = "Atenção"  se pontos >= Settings.farolAtencaoThreshold (padrão 6)
-                     OU total de desvios >= 2
+                     OU desvios pendentes >= 2
 farol = "Normal"   caso contrário
 ```
+
+**Concluir a tratativa retira os pontos do desvio**: o condutor desce de Crítico → Atenção → Normal
+conforme conclui as tratativas. Reabrir um desvio devolve os pontos. Os contadores "Desvios" e
+"Críticos" dos cards continuam contando todo o histórico (inclusive os concluídos).
+
+### 2.1.1 Histórico de farol (reincidência)
+
+Toda mudança de pontos ou de farol de um condutor grava uma linha em `DriverFarolEvent` (de/para,
+pontos, motivo, desvio que provocou). A gravação acontece **na mesma transação** da operação que
+mudou os desvios — registrar, editar, concluir, reabrir, excluir, importar planilha, ou alterar
+pesos/limiares em Regras de SLA/Farol (`farolHistoryService.ts::syncDriverFarol`). A tabela só cresce.
+
+- Concorrência: antes de comparar com o último evento, a transação trava as linhas dos condutores
+  com `FOR NO KEY UPDATE`, sempre em ordem de id. Não usa `FOR UPDATE` porque inserir o desvio já
+  deixou uma trava `FOR KEY SHARE` no condutor (chave estrangeira); `FOR UPDATE` faria duas
+  transações esperarem uma pela outra (deadlock pego pelo teste de 50 criações simultâneas).
+- Passado: na primeira subida com esta versão a tabela está vazia, e o backend reconstrói a evolução
+  de cada condutor pelas datas dos desvios já cadastrados **antes** de começar a atender requisições
+  (`rebuildFarolHistoryIfEmpty`). Os pontos entram na data do evento (ou no registro, se antes) e
+  saem na data de conclusão. Usa os pesos/limiares atuais, porque os antigos não eram guardados.
+  Esses eventos ficam marcados como `reconstructed`.
+- Reincidência: "entrada em Crítico" = evento que leva a Crítico vindo de outro farol; "entrada em
+  Atenção" = de Normal para Atenção; "recuperação" = volta ao Normal. Condutor com 2+ entradas em
+  Crítico no período é reincidente. Tela: **Histórico de Farol** (menu) e a seção "Evolução do Farol"
+  na página do condutor.
 
 O ranking de condutores (Top 10, Dashboard, página de Condutores) ordena sempre do maior para o
 menor número de pontos.
 
-O KPI "Condutores Críticos/Atenção/Monitorar" do Dashboard usa a mesma lógica, mas a pontuação de
-cada condutor sempre soma **todo** o histórico dele (não só os desvios dentro do filtro de data
-atual) — a única coisa que o filtro de Contrato/Operação muda é **quais condutores entram na
+O KPI "Condutores Críticos/Atenção/Monitorar" do Dashboard usa a mesma lógica, e a pontuação de
+cada condutor sempre considera **todos** os desvios pendentes dele (não só os dentro do filtro de
+data atual) — a única coisa que o filtro de Contrato/Operação muda é **quais condutores entram na
 contagem** (faz sentido "ver só os críticos deste contrato"; filtrar a pontuação em si pelo período
 mudaria o que o farol representa).
 

@@ -203,7 +203,13 @@ export function DeviationFormModal({
               className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-dark"
             >
               <option value="">Selecione...</option>
-              {drivers.data?.map((d) => <option key={d.id} value={d.id}>{d.name} (RE: {d.registration})</option>)}
+              {drivers.data?.filter((d) => d.status !== "DESLIGADO").map((d) => <option key={d.id} value={d.id}>{d.name} (RE: {d.registration})</option>)}
+              {/* Desligados ficam separados no fim: ainda dá para registrar um desvio antigo deles. */}
+              {drivers.data?.some((d) => d.status === "DESLIGADO") && (
+                <optgroup label="Desligados">
+                  {drivers.data.filter((d) => d.status === "DESLIGADO").map((d) => <option key={d.id} value={d.id}>{d.name} (RE: {d.registration}) — desligado</option>)}
+                </optgroup>
+              )}
             </select>
           </div>
           <div>

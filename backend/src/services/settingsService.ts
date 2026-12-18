@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { Db, prisma, withTransaction } from "../lib/prisma";
+import { syncDriverFarol } from "./farolHistoryService";
 import { AppError } from "../utils/AppError";
 import { logAudit } from "./auditService";
 
@@ -35,6 +36,12 @@ export async function updateSettings(data: SettingsUpdate, userId?: string) {
       }
       const updated = await tx.settings.update({ where: { id: "default" }, data });
       await logAudit({ action: "UPDATE", entity: "Settings", entityId: "default", userId, metadata: data as Prisma.InputJsonValue }, tx);
+      // Pesos/limiares do farol mudaram → recalcula todos os condutores e registra quem mudou.
+      const farolKeys = ["farolWeightCritica", "farolWeightAlta", "farolWeightMedia", "farolWeightBaixa", "farolCriticoThreshold", "farolAtencaoThreshold"] as const;
+      if (farolKeys.some((k) => data[k] !== undefined && data[k] !== current[k])) {
+        const drivers = await tx.driver.findMany({ where: { deletedAt: null }, select: { id: true } });
+        await syncDriverFarol(tx, drivers.map((d) => d.id), "PARAMETROS", { userId });
+      }
       return updated;
     },
     // Serializable: a validação acima depende de valores lidos; duas edições simultâneas de

@@ -1,4 +1,4 @@
-import { DeviationStatus, Priority, Farol } from "../types";
+import { DeviationStatus, DriverStatus, Priority, Farol, FarolLevel, FarolReason } from "../types";
 
 // Fonte única de verdade para rótulos e cores de status/prioridade/farol.
 // Na versão legada essa lógica estava copiada em ~5 lugares diferentes do app.js.
@@ -63,4 +63,45 @@ export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export const DRIVER_STATUS_LABEL: Record<DriverStatus, string> = {
+  ATIVO: "Ativo",
+  EM_RECICLAGEM: "Em Reciclagem",
+  AFASTADO: "Afastado",
+  INATIVO: "Inativo",
+  DESLIGADO: "Desligado",
+};
+
+export const DRIVER_STATUS_BADGE_CLASS: Record<DriverStatus, string> = {
+  ATIVO: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+  EM_RECICLAGEM: "bg-blue-50 text-blue-700 border border-blue-200",
+  AFASTADO: "bg-amber-50 text-amber-800 border border-amber-200",
+  INATIVO: "bg-gray-100 text-gray-600 border border-gray-200",
+  DESLIGADO: "bg-gray-700 text-white border border-gray-700",
+};
+
+/** "Desligado em 05/12/2026" (ou só "Desligado" se a data faltar). */
+export function dismissedLabel(dismissedAt: string | null | undefined) {
+  return dismissedAt ? `Desligado em ${formatDate(dismissedAt)}` : "Desligado";
+}
+
+export const FAROL_LEVEL_TO_FAROL: Record<FarolLevel, Farol> = { NORMAL: "Normal", ATENCAO: "Atenção", CRITICO: "Crítico" };
+
+export const FAROL_REASON_LABEL: Record<FarolReason, string> = {
+  DESVIO_REGISTRADO: "Desvio registrado",
+  TRATATIVA_CONCLUIDA: "Tratativa concluída",
+  DESVIO_REABERTO: "Desvio reaberto",
+  DESVIO_ALTERADO: "Desvio alterado",
+  DESVIO_EXCLUIDO: "Desvio excluído",
+  IMPORTACAO: "Importação de planilha",
+  PARAMETROS: "Regras do farol alteradas",
+};
+
+// Eventos do histórico são instantes (não datas de calendário): exibidos no fuso do navegador.
+export function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+export function formatEventDate(iso: string) {
+  return new Date(iso).toLocaleDateString("pt-BR");
 }
