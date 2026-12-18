@@ -1,0 +1,265 @@
+// Schema do banco de dados - Sistema de Controle de Desvios de Segurança
+// Decisões de design que corrigem problemas encontrados na versão legada (ver docs/BUSINESS_RULES.md):
+// - Priority e DeviationStatus são ENUMS fixos (não mais texto livre editável), porque toda a
+//   lógica de criticidade/SLA/cores depende desses valores exatos. Evita o bug de "Parâmetros"
+//   com valores diferentes dos usados no código.
+// - Department, DeviationType e ActionType continuam configuráveis (tabelas próprias), porque
+//   nenhuma regra de negócio depende do texto exato desses valores.
+// - Settings é uma tabela singleton com os pesos/limiares do "farol" de criticidade e o prazo de
+//   SLA em dias, para que esses números fiquem configuráveis em vez de hardcoded no código.
+// - Deviation.closedAt é preenchido quando o status muda para FECHADO, permitindo calcular o SLA
+//   real (data de fechamento - data de ocorrência) em vez de um campo booleano fixado na criação.
+// - Soft delete (deletedAt) em Deviation e Driver + tabela AuditLog para manter trilha de auditoria,
+//   já que o sistema trata de medidas disciplinares.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  GESTOR
+  OPERADOR
+}
+
+enum Priority {
+  BAIXA
+  MEDIA
+  ALTA
+  CRITICA
+}
+
+enum DeviationStatus {
+  ABERTO
+  EM_TRATATIVA
+  FECHADO
+}
+
+enum DriverStatus {
+  ATIVO
+  EM_RECICLAGEM
+  AFASTADO
+  INATIVO
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  IMPORT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(OPERADOR)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  auditLogs AuditLog[]
+
+  @@map("users")
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  drivers    Driver[]
+  deviations Deviation[]
+
+  @@map("departments")
+}
+
+model DeviationType {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  // Gravidade padrão desse tipo de desvio (opcional): quando definida, o cadastro de desvio
+  // classifica a Gravidade automaticamente ao selecionar o tipo. Tipos sem gravidade padrão
+  // continuam com seleção manual, como sempre funcionou — ver EscalationRule e docs/BUSINESS_RULES.md.
+  defaultPriority Priority?
+
+  deviations Deviation[]
+
+  @@map("deviation_types")
+}
+
+model ActionType {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  deviations      Deviation[]
+  escalationRules EscalationRule[]
+
+  @@map("action_types")
+}
+
+// Escada de medidas por gravidade: para cada Priority, define qual ActionType se aplica na 1ª,
+// 2ª, 3ª... ocorrência daquela gravidade no histórico do condutor. Usada para sugerir
+// automaticamente a Medida/Tratativa ao classificar um novo desvio (ver deviationService
+// ::suggestClassification). Editável por ADMIN/GESTOR nas Regras de SLA/Farol.
+model EscalationRule {
+  id        String   @id @default(cuid())
+  priority  Priority
+  ordinal   Int // 1 = primeira ocorrência dessa gravidade, 2 = segunda, etc.
+  actionId  String
+  action    ActionType @relation(fields: [actionId], references: [id])
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([priority, ordinal])
+  @@map("escalation_rules")
+}
+
+model Driver {
+  id           String       @id @default(cuid())
+  name         String
+  registration String // matrícula / RE
+  status       DriverStatus @default(ATIVO)
+  departmentId String
+  department   Department   @relation(fields: [departmentId], references: [id])
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  deletedAt    DateTime?
+
+  deviations Deviation[]
+
+  @@index([deletedAt])
+  @@map("drivers")
+}
+
+model Deviation {
+  id          Int             @id @default(autoincrement())
+  // "code" legível (ex: DEV-2026-014) é derivado de id+ano na camada de serviço,
+  // nunca gerado por contagem de linhas (evita colisão de ID após exclusões).
+  title       String
+  description String?
+  plate       String
+  sapId       String? // ID da tratativa no SAP, para referência cruzada com o ERP da empresa
+  owner       String // responsável que registrou / acompanha a tratativa
+
+  priority Priority
+  status   DeviationStatus @default(ABERTO)
+
+  occurredAt DateTime // data do evento (antigo campo "date")
+  closedAt   DateTime? // preenchido quando status -> FECHADO, usado para cálculo real de SLA
+
+  driverId String
+  driver   Driver @relation(fields: [driverId], references: [id])
+
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+
+  typeId String
+  type   DeviationType @relation(fields: [typeId], references: [id])
+
+  actionId String?
+  action   ActionType? @relation(fields: [actionId], references: [id])
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  files DeviationFile[]
+
+  @@index([deletedAt])
+  @@index([occurredAt])
+  @@index([driverId])
+  @@map("deviations")
+}
+
+// Frota é uma etiqueta do VEÍCULO (placa), não do desvio em si — por isso fica numa tabela própria
+// em vez de uma coluna em Deviation. Atribuir/editar a frota de uma placa vale para todo o
+// histórico dela, passado e futuro, sem precisar editar desvio por desvio.
+model Vehicle {
+  id        String   @id @default(cuid())
+  plate     String   @unique
+  frota     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("vehicles")
+}
+
+model DeviationFile {
+  id          String    @id @default(cuid())
+  deviationId Int
+  deviation   Deviation @relation(fields: [deviationId], references: [id], onDelete: Cascade)
+  originalName String
+  storedPath   String // caminho relativo em disco (ou chave de objeto, se migrar para S3)
+  mimeType     String
+  sizeBytes    Int
+  uploadedAt   DateTime @default(now())
+
+  @@map("deviation_files")
+}
+
+// Tabela singleton (id fixo "default") com parâmetros de negócio que antes eram
+// hardcoded no front-end (prazo de SLA e pesos/limiares do farol de criticidade).
+model Settings {
+  id               String @id @default("default")
+  slaDays          Int    @default(7)
+  farolWeightCritica Int  @default(10)
+  farolWeightAlta    Int  @default(6)
+  farolWeightMedia   Int  @default(3)
+  farolWeightBaixa   Int  @default(1)
+  farolCriticoThreshold  Int @default(15)
+  farolAtencaoThreshold  Int @default(6)
+
+  // Textos de "ação recomendada" exibidos na Visão por Condutor, conforme o farol calculado.
+  // Antes eram fixos no código do frontend — agora configuráveis por ADMIN/GESTOR.
+  recommendationCritico String @default("Afastar para reciclagem imediata em direção defensiva, entrevista formal com gestor e avaliar medida disciplinar.") @db.Text
+  recommendationAtencao String @default("Realizar diálogo de segurança (DSS) individual, acompanhamento em rota e monitorar telemetria por 30 dias.") @db.Text
+  recommendationNormal  String @default("Condutor dentro dos parâmetros esperados. Manter acompanhamento preventivo de rotina.") @db.Text
+
+  updatedAt        DateTime @updatedAt
+}
+
+// Chaves de idempotência (header "Idempotency-Key") para requisições POST: garante que um clique
+// duplo, um retry de rede ou um reenvio do formulário não criem o mesmo registro duas vezes. A
+// chave é escopada por usuário; a resposta original é guardada e devolvida nas repetições.
+// statusCode nulo = requisição ainda em processamento. Expira em 24h (ver middleware/idempotency.ts).
+model IdempotencyKey {
+  userId       String
+  key          String
+  method       String
+  path         String
+  requestHash  String
+  statusCode   Int?
+  responseBody Json?
+  createdAt    DateTime @default(now())
+
+  @@id([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  action     AuditAction
+  entity     String // ex: "Deviation", "Driver", "Parameter"
+  entityId   String?
+  userId     String?
+  user       User?       @relation(fields: [userId], references: [id])
+  metadata   Json?
+  createdAt  DateTime    @default(now())
+
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}

@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: desvios_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: desvios
+      POSTGRES_PASSWORD: dev_password_troque
+      POSTGRES_DB: desvios
+    ports:
+      - "5433:5432"
+    volumes:
+      - desvios_pgdata:/var/lib/postgresql/data
+
+volumes:
+  desvios_pgdata:

@@ -1,0 +1,28 @@
+# Dependências
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Variáveis de ambiente (nunca commitar segredos reais)
+.env
+.env.local
+
+# Uploads de anexos (dados do usuário, não devem ir para o repositório)
+backend/uploads/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Testes temporários
+.tmp-e2e/
+
