@@ -1,12 +1,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Paperclip, Trash2, Download, FileCheck, UploadCloud } from "lucide-react";
+import { Paperclip, Trash2, Download, FileCheck, UploadCloud, ExternalLink } from "lucide-react";
 import { Modal } from "../ui/Modal";
 import { useParametersList } from "../../hooks/useParametersList";
 import { useIdempotencyKey } from "../../hooks/useIdempotencyKey";
 import { useToast } from "../../context/ToastContext";
 import { apiErrorMessage } from "../../api/client";
-import { createDeviation, updateDeviation, uploadDeviationFiles, deleteDeviationFile, downloadDeviationFile } from "../../api/deviations";
+import { createDeviation, updateDeviation, uploadDeviationFiles, deleteDeviationFile, downloadDeviationFile, openDeviationFile, canPreviewFile } from "../../api/deviations";
 import { listAllDrivers } from "../../api/drivers";
 import { getVehicleFrota } from "../../api/vehicles";
 import { suggestClassification, SuggestionResult } from "../../api/escalation";
@@ -304,11 +304,21 @@ export function DeviationFormModal({
                   <span className="flex items-center gap-2 min-w-0">
                     <span className="p-1.5 bg-brand-light text-brand-dark rounded-lg shrink-0"><FileCheck className="w-3.5 h-3.5" /></span>
                     <span className="min-w-0">
-                      <span className="block font-medium text-gray-800 truncate">{f.originalName}</span>
+                      <button
+                        type="button"
+                        onClick={() => currentDeviationId && openDeviationFile(currentDeviationId, f.id, f.originalName)}
+                        title={canPreviewFile(f.originalName) ? "Abrir no navegador" : "Baixar (o navegador não exibe este tipo de arquivo)"}
+                        className="block max-w-full text-left font-medium text-gray-800 truncate hover:text-brand-dark hover:underline"
+                      >
+                        {f.originalName}
+                      </button>
                       <span className="block text-[10px] text-gray-400">{formatBytes(f.sizeBytes)}</span>
                     </span>
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
+                    {canPreviewFile(f.originalName) && (
+                      <button type="button" onClick={() => currentDeviationId && openDeviationFile(currentDeviationId, f.id, f.originalName)} className="p-1.5 hover:bg-gray-100 rounded-lg text-brand-dark" title="Abrir no navegador" aria-label="Abrir no navegador"><ExternalLink className="w-3.5 h-3.5" /></button>
+                    )}
                     <button type="button" onClick={() => currentDeviationId && downloadDeviationFile(currentDeviationId, f.id, f.originalName)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-500" title="Baixar"><Download className="w-3.5 h-3.5" /></button>
                     <button type="button" onClick={() => handleRemoveExistingFile(f.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-red-600" title="Remover"><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>

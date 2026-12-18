@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, AlarmClockOff, Clock, ExternalLink, FileCheck } from "lucide-react";
+import { CheckCircle2, AlarmClockOff, Clock, ExternalLink, FileCheck, Download } from "lucide-react";
 import { Modal } from "../ui/Modal";
-import { getDeviation, downloadDeviationFile } from "../../api/deviations";
+import { getDeviation, downloadDeviationFile, openDeviationFile, canPreviewFile } from "../../api/deviations";
 import { StatusBadge, PriorityBadge } from "../ui/Badge";
 import { formatDate } from "../../utils/labels";
 import { Deviation } from "../../types";
@@ -76,9 +76,22 @@ export function ViewDeviationModal({
           {d.files.length === 0 && <p className="text-xs text-gray-400 italic">Nenhum arquivo anexado a esta tratativa.</p>}
           <div className="space-y-2">
             {d.files.map((f) => (
-              <div key={f.id} className="flex items-center justify-between p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs">
-                <span className="flex items-center gap-2 truncate"><FileCheck className="w-4 h-4 text-brand-dark shrink-0" /> {f.originalName}</span>
-                <button onClick={() => downloadDeviationFile(d.id, f.id, f.originalName)} className="p-1.5 hover:bg-gray-200 rounded-lg text-brand-dark shrink-0"><ExternalLink className="w-3.5 h-3.5" /></button>
+              <div key={f.id} className="flex items-center justify-between gap-2 p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs">
+                <button
+                  type="button"
+                  onClick={() => openDeviationFile(d.id, f.id, f.originalName)}
+                  title={canPreviewFile(f.originalName) ? "Abrir no navegador" : "Baixar (o navegador não exibe este tipo de arquivo)"}
+                  className="flex items-center gap-2 min-w-0 text-left font-medium text-gray-800 hover:text-brand-dark hover:underline"
+                >
+                  <FileCheck className="w-4 h-4 text-brand-dark shrink-0" />
+                  <span className="truncate">{f.originalName}</span>
+                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {canPreviewFile(f.originalName) && (
+                    <button onClick={() => openDeviationFile(d.id, f.id, f.originalName)} className="p-1.5 hover:bg-gray-200 rounded-lg text-brand-dark" title="Abrir no navegador" aria-label="Abrir no navegador"><ExternalLink className="w-3.5 h-3.5" /></button>
+                  )}
+                  <button onClick={() => downloadDeviationFile(d.id, f.id, f.originalName)} className="p-1.5 hover:bg-gray-200 rounded-lg text-gray-500" title="Baixar" aria-label="Baixar"><Download className="w-3.5 h-3.5" /></button>
+                </div>
               </div>
             ))}
           </div>
