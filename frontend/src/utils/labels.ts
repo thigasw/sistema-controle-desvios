@@ -38,9 +38,17 @@ export const FAROL_BADGE_CLASS: Record<Farol, string> = {
   Normal: "bg-emerald-500 text-white",
 };
 
+// A data do desvio é data de calendário guardada como meia-noite UTC: exibir em UTC. Formatar no
+// fuso do navegador (UTC-3) mostraria o dia anterior.
 export function formatDate(iso: string | null | undefined) {
   if (!iso) return "-";
-  return new Date(iso).toLocaleDateString("pt-BR");
+  return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" });
+}
+
+/** Data de hoje (fuso do navegador) em "AAAA-MM-DD". toISOString() daria o dia seguinte após as 21h. */
+export function todayIsoDate(date = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function formatPercent(value: number) {

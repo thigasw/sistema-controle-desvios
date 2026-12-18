@@ -4,6 +4,7 @@ import { getSettings } from "./settingsService";
 import { computeSla, deviationCode } from "./deviationService";
 import { computeFarolFromDeviations } from "./driverService";
 import { getVehicleFrotaMap } from "./vehicleService";
+import { addUtcDays, calendarMonthKey, parseCalendarDate } from "../utils/calendarDate";
 
 interface DashboardFilters {
   departmentId?: string;
@@ -13,9 +14,7 @@ interface DashboardFilters {
   dateEnd?: string; // "YYYY-MM-DD", inclusivo
 }
 
-function monthKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
+const monthKey = calendarMonthKey;
 
 export async function getDashboard(filters: DashboardFilters) {
   const settings = await getSettings();
@@ -28,15 +27,11 @@ export async function getDashboard(filters: DashboardFilters) {
     ...(filters.dateStart || filters.dateEnd
       ? {
           occurredAt: {
-            ...(filters.dateStart ? { gte: new Date(`${filters.dateStart}T00:00:00`) } : {}),
+            ...(filters.dateStart ? { gte: parseCalendarDate(filters.dateStart) } : {}),
             // "lt" o dia seguinte ao final, para a data final escolhida ser inclusiva.
             ...(filters.dateEnd
               ? {
-                  lt: (() => {
-                    const end = new Date(`${filters.dateEnd}T00:00:00`);
-                    end.setDate(end.getDate() + 1);
-                    return end;
-                  })(),
+                  lt: addUtcDays(parseCalendarDate(filters.dateEnd), 1),
                 }
               : {}),
           },
@@ -110,8 +105,9 @@ export async function getDashboard(filters: DashboardFilters) {
   const now = new Date();
   const monthSet = new Set<string>();
   for (let i = 5; i >= 0; i--) {
+    // Mês corrente no fuso do servidor; a chave é montada direto, sem passar por Date em UTC.
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    monthSet.add(monthKey(d));
+    monthSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
   }
   filteredDevs.forEach((d) => monthSet.add(monthKey(d.occurredAt)));
   const sortedMonths = [...monthSet].sort();

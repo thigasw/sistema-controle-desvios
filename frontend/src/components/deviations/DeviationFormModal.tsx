@@ -12,7 +12,7 @@ import { getVehicleFrota } from "../../api/vehicles";
 import { suggestClassification, SuggestionResult } from "../../api/escalation";
 import { useQuery } from "@tanstack/react-query";
 import { Deviation, Priority, DeviationStatus } from "../../types";
-import { formatBytes, PRIORITY_LABEL } from "../../utils/labels";
+import { formatBytes, PRIORITY_LABEL, todayIsoDate } from "../../utils/labels";
 
 // Deriva as opções do mesmo PRIORITY_LABEL usado nos badges — evita manter o rótulo de cada
 // gravidade duplicado em cada tela que tem um <select> de Gravidade.
@@ -52,7 +52,7 @@ export function DeviationFormModal({
     sapId: "",
     owner: "",
     status: "ABERTO" as DeviationStatus,
-    occurredAt: new Date().toISOString().slice(0, 10),
+    occurredAt: todayIsoDate(),
     driverId: "",
     departmentId: "",
     typeId: "",
@@ -95,7 +95,7 @@ export function DeviationFormModal({
       setExistingFiles(deviation.files);
       setCurrentDeviationId(deviation.id);
     } else {
-      setForm((f) => ({ ...f, driverId: presetDriverId ?? "", occurredAt: new Date().toISOString().slice(0, 10) }));
+      setForm((f) => ({ ...f, driverId: presetDriverId ?? "", occurredAt: todayIsoDate() }));
       setClassification(null);
       setExistingFiles([]);
       setCurrentDeviationId(null);

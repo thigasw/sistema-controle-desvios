@@ -16,15 +16,21 @@ const settings = {
 } as Parameters<typeof computeFarolFromDeviations>[1];
 
 describe("computeSla", () => {
+  // occurredAt é data de calendário (meia-noite UTC); closedAt é um instante, lido no fuso do servidor.
   const occurredAt = new Date("2026-01-01T00:00:00Z");
 
+  it("conta dias de calendário: fechado às 23h do mesmo dia conta 0 dias", () => {
+    const sla = computeSla({ occurredAt, closedAt: new Date(2026, 0, 1, 23, 0), status: "FECHADO" }, 7);
+    expect(sla.diffDays).toBe(0);
+  });
+
   it("fechado dentro do prazo está no prazo", () => {
-    const sla = computeSla({ occurredAt, closedAt: new Date(occurredAt.getTime() + 7 * day), status: "FECHADO" }, 7);
+    const sla = computeSla({ occurredAt, closedAt: new Date(2026, 0, 8, 14, 30), status: "FECHADO" }, 7);
     expect(sla).toEqual({ diffDays: 7, onTime: true, overdue: false });
   });
 
   it("fechado após o prazo está fora do prazo", () => {
-    const sla = computeSla({ occurredAt, closedAt: new Date(occurredAt.getTime() + 8 * day), status: "FECHADO" }, 7);
+    const sla = computeSla({ occurredAt, closedAt: new Date(2026, 0, 9, 9, 0), status: "FECHADO" }, 7);
     expect(sla.onTime).toBe(false);
   });
 

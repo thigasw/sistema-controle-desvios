@@ -8,6 +8,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useIdempotencyKey } from "../../hooks/useIdempotencyKey";
 import { apiErrorMessage } from "../../api/client";
 import { importDeviations, ImportRowPayload } from "../../api/deviations";
+import { todayIsoDate } from "../../utils/labels";
 
 function normalize(str: string) {
   return String(str || "")
@@ -18,14 +19,15 @@ function normalize(str: string) {
 }
 
 function parseExcelDate(rawVal: unknown): string {
-  if (!rawVal) return new Date().toISOString().slice(0, 10);
-  if (rawVal instanceof Date && !isNaN(rawVal.getTime())) return rawVal.toISOString().slice(0, 10);
+  if (!rawVal) return todayIsoDate();
+  // Com cellDates, o SheetJS cria a data na meia-noite LOCAL: ler com getters locais.
+  if (rawVal instanceof Date && !isNaN(rawVal.getTime())) return todayIsoDate(rawVal);
   if (typeof rawVal === "number") {
     const utcDays = Math.floor(rawVal - 25569);
     const dateObj = new Date(utcDays * 86400 * 1000);
     if (!isNaN(dateObj.getTime())) return dateObj.toISOString().slice(0, 10);
   }
-  return new Date().toISOString().slice(0, 10);
+  return todayIsoDate();
 }
 
 type FieldKey = "date" | "driverName" | "registration" | "plate" | "departmentName" | "typeName" | "priorityLabel" | "statusLabel" | "actionLabel" | "owner" | "title" | "description";
@@ -153,7 +155,7 @@ export function ImportSpreadsheetModal({ open, onClose }: { open: boolean; onClo
   function downloadTemplate() {
     const templateRows = [
       {
-        Data: new Date().toISOString().slice(0, 10),
+        Data: todayIsoDate(),
         Condutor: "Bruno Andrade Teixeira",
         Matricula: "90101",
         Placa: "RQM-4E12",

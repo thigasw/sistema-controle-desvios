@@ -4,6 +4,7 @@ import { AppError } from "../utils/AppError";
 import { logAudit } from "./auditService";
 import { getSettings } from "./settingsService";
 import { getVehicleFrotaMap, maybeSetVehicleFrotaFromDeviation } from "./vehicleService";
+import { addUtcMonths, calendarDayOf, localDayOf, parseCalendarDate, parseCalendarMonth } from "../utils/calendarDate";
 
 export function deviationCode(id: number, createdAt: Date) {
   return `DEV-${createdAt.getFullYear()}-${String(id).padStart(3, "0")}`;
@@ -12,8 +13,10 @@ export function deviationCode(id: number, createdAt: Date) {
 // SLA real: comparado a data de fechamento (ou "agora", se ainda aberto) contra a data do evento.
 // Substitui o campo "slaOnTime" fixo da versão legada, que nunca refletia o prazo verdadeiro.
 export function computeSla(d: { occurredAt: Date; closedAt: Date | null; status: DeviationStatus }, slaDays: number) {
-  const reference = d.closedAt ?? new Date();
-  const diffDays = Math.floor((reference.getTime() - d.occurredAt.getTime()) / 86_400_000);
+  // Conta dias de calendário: o dia em que foi fechado (ou hoje), no fuso do servidor, menos a data
+  // do evento. Comparar instantes direto contaria um dia a mais a partir das 21h (UTC-3).
+  const referenceDay = localDayOf(d.closedAt ?? new Date());
+  const diffDays = Math.round((referenceDay - calendarDayOf(d.occurredAt)) / 86_400_000);
   const isClosed = d.status === "FECHADO";
   return {
     diffDays: Math.max(0, diffDays),
@@ -42,10 +45,9 @@ function buildWhere(filters: DeviationFilters): Prisma.DeviationWhereInput {
   if (filters.priority) where.priority = filters.priority;
   if (filters.status) where.status = filters.status;
   if (filters.typeId) where.typeId = filters.typeId;
-  if (filters.monthStart) where.occurredAt = { ...(where.occurredAt as object), gte: new Date(`${filters.monthStart}-01T00:00:00`) };
+  if (filters.monthStart) where.occurredAt = { ...(where.occurredAt as object), gte: parseCalendarMonth(filters.monthStart) };
   if (filters.monthEnd) {
-    const end = new Date(`${filters.monthEnd}-01T00:00:00`);
-    end.setMonth(end.getMonth() + 1);
+    const end = addUtcMonths(parseCalendarMonth(filters.monthEnd), 1);
     where.occurredAt = { ...(where.occurredAt as object), lt: end };
   }
   if (filters.search) {
@@ -145,7 +147,7 @@ export async function createDeviation(data: DeviationInput, userId?: string) {
         owner: data.owner,
         priority: data.priority,
         status: data.status ?? "ABERTO",
-        occurredAt: new Date(data.occurredAt),
+        occurredAt: parseCalendarDate(data.occurredAt),
         closedAt,
         driverId: data.driverId,
         departmentId: data.departmentId,
@@ -189,7 +191,7 @@ export async function updateDeviation(id: number, data: Partial<DeviationInput>,
         owner: data.owner,
         priority: data.priority,
         status: data.status,
-        occurredAt: data.occurredAt ? new Date(data.occurredAt) : undefined,
+        occurredAt: data.occurredAt ? parseCalendarDate(data.occurredAt) : undefined,
         closedAt,
         driverId: data.driverId,
         departmentId: data.departmentId,

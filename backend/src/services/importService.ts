@@ -1,6 +1,7 @@
 import { Priority, DeviationStatus, Prisma } from "@prisma/client";
 import { withTransaction } from "../lib/prisma";
 import { logAudit } from "./auditService";
+import { parseCalendarDate } from "../utils/calendarDate";
 
 export interface ImportRow {
   date: string; // ISO "YYYY-MM-DD"
@@ -162,7 +163,7 @@ export async function importDeviations(rows: ImportRow[], mode: "append" | "repl
         }
 
         const status = mapStatus(row.statusLabel);
-        const occurredAt = new Date(`${row.date}T00:00:00`);
+        const occurredAt = parseCalendarDate(row.date);
         toCreate.push({
           title: row.title || typeName || "Desvio importado",
           description: row.description || "Importado via planilha",
